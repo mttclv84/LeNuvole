@@ -220,8 +220,11 @@ export function TimeEntryForm({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="te_note">Nota (facoltativa)</Label>
-                <Input id="te_note" name="note" placeholder="es. Sopralluogo cantiere" />
+                {/* Obbligatoria per il tempo inserito a mano (migration 0024). Niente
+                    "required" HTML: lo stesso form avvia anche il timer. */}
+                <Label htmlFor="te_note">Motivazione</Label>
+                <Input id="te_note" name="note" maxLength={500} placeholder="es. Sopralluogo cantiere, timer dimenticato" />
+                <p className="text-xs text-muted-foreground">Obbligatoria: resta registrata nei Logs.</p>
               </div>
 
               <Button type="submit" formAction={manualAction} disabled={!ready || manualPending}>

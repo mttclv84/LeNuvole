@@ -172,6 +172,10 @@ export function auditEntryNote(entry: AuditLogEntry): string | null {
   if (entry.table_name === "project_key_data_unlocks" && typeof d.reason === "string") return d.reason;
   // Motivazione di un'eliminazione (es. voce del portafoglio, migration 0017).
   if (typeof d._reason === "string") return d._reason;
+  // Tempo inserito a mano: la nota è la motivazione (migration 0024).
+  if (entry.table_name === "time_entries" && entry.operation === "insert" && d.source === "manual" && typeof d.note === "string") {
+    return d.note;
+  }
   // Anteprima "Visualizza come": quale profilo è stato visto.
   if (d.event === "preview_started" && typeof d.target_name === "string") {
     return typeof d.target_role === "string" ? ` ()` : d.target_name;

@@ -192,6 +192,9 @@ export async function addManualEntry(_prev: TimeFormState, formData: FormData): 
   if (minutes > 24 * 60) return { error: "Una singola voce non può superare 24 ore." };
   if (!isIsoDate(workDate)) return { error: "Data non valida." };
   if (workDate > todayInRome()) return { error: "Non puoi registrare tempo nel futuro." };
+  // Tempo inserito a mano: la motivazione è obbligatoria (migration 0024).
+  const note = str(formData, "note").slice(0, 500);
+  if (note.length < 3) return { error: "Scrivi la motivazione dell'inserimento manuale." };
 
   // Oggi: la voce finisce "adesso". Giorni passati: orario indicativo mattina,
   // conta la data (il tempo effettivo è nei minuti).
@@ -207,7 +210,7 @@ export async function addManualEntry(_prev: TimeFormState, formData: FormData): 
     started_at: startedAt.toISOString(),
     ended_at: endedAt.toISOString(),
     minutes,
-    note: str(formData, "note") || null,
+    note,
     source: "manual",
   });
 

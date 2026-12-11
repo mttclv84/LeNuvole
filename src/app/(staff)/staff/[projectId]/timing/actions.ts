@@ -35,8 +35,18 @@ export async function saveProjectTiming(_prev: TimingFormState, formData: FormDa
     if (!permissions.editSavedTiming(profile.role)) {
       return { error: "Le ore sono già state salvate: può modificarle solo il Super User." };
     }
-    const { error } = await supabase.from("project_timing").update(values).eq("id", existing.id);
-    if (error) return { error: "Non è stato possibile salvare le ore." };
+    // Ore già definitive: si cambiano solo con una motivazione, registrata nei
+    // Logs (migration 0024: lo impone anche il database).
+    const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
+    if (reason.length < 3) return { error: "Scrivi la motivazione della modifica." };
+    const { data: updated, error } = await supabase.rpc("update_project_timing", {
+      p_project_id: projectId,
+      p_design: est_design_h,
+      p_quoting: est_quoting_h,
+      p_site: est_site_h,
+      p_reason: reason,
+    });
+    if (error || !updated) return { error: "Non è stato possibile salvare le ore." };
   } else {
     const { error } = await supabase.from("project_timing").insert({ project_id: projectId, ...values });
     // 23505: qualcun altro le ha salvate un attimo prima.

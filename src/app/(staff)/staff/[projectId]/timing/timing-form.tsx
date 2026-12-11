@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/input";
+import { Label, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { TIMING_MAX_HOURS } from "@/lib/time-tracking";
 import { saveProjectTiming, type TimingFormState } from "./actions";
@@ -76,6 +76,22 @@ export function TimingForm({
           </output>
         </div>
       </div>
+
+      {editable && alreadySaved && (
+        // Modifica di ore già definitive (solo Super User): serve il motivo.
+        <div className="flex flex-col gap-1.5 sm:max-w-lg">
+          <Label htmlFor="timing_reason">Motivazione della modifica</Label>
+          <Textarea
+            id="timing_reason"
+            name="reason"
+            required
+            minLength={3}
+            maxLength={500}
+            placeholder="Es. il cliente ha aggiunto il progetto della taverna"
+          />
+          <p className="text-xs text-muted-foreground">La motivazione resta registrata nei Logs.</p>
+        </div>
+      )}
 
       {editable ? (
         <div className="flex flex-wrap items-center gap-3">
