@@ -219,9 +219,14 @@ export async function addManualEntry(_prev: TimeFormState, formData: FormData): 
 }
 
 // Lo staff elimina le voci inserite con il proprio accesso, il Super User tutte:
-// lo garantisce la policy sul database.
-export async function deleteTimeEntry(formData: FormData) {
+// lo garantisce la policy sul database. Motivazione obbligatoria, registrata
+// nei Logs (migration 0022).
+export async function deleteTimeEntry(formData: FormData): Promise<{ error?: string } | void> {
   const { supabase } = await getStaffContext();
-  await supabase.from("time_entries").delete().eq("id", str(formData, "id"));
+  const reason = str(formData, "reason").slice(0, 500);
+  if (reason.length < 3) return { error: "Scrivi la motivazione." };
+  const { data: deleted, error } = await supabase.rpc("delete_time_entry", { p_id: str(formData, "id"), p_reason: reason });
+  if (error) return { error: "Non è stato possibile eliminare la registrazione." };
+  if (!deleted) return { error: "Puoi eliminare solo le registrazioni inserite con il tuo accesso." };
   refresh();
 }

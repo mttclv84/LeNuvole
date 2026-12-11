@@ -1,9 +1,8 @@
-import { Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { ConfirmWordDialog } from "@/components/confirm-word-dialog";
+import { DeleteWithReasonButton, StatusWithReasonSelect } from "@/components/reason-dialog";
 import { WorkTimeline } from "@/components/work-timeline";
 import { HouseProgress } from "@/components/house-progress";
 import { LiveRefresh } from "@/components/live-refresh";
@@ -171,12 +170,28 @@ export default async function ProjectOverviewPage({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <form action={updateWorkItemStatus} className="flex items-center gap-2">
-                    <input type="hidden" name="id" value={item.id} />
-                    <input type="hidden" name="project_id" value={projectId} />
-                    <AutoSubmitSelect key={item.status} name="status" defaultValue={item.status} options={WORK_STATUS_OPTIONS} />
-                  </form>
-                  <DeleteButton action={deleteWorkItem} id={item.id} projectId={projectId} />
+                  <StatusWithReasonSelect
+                    key={item.status}
+                    id={item.id}
+                    itemTitle={item.title}
+                    value={item.status}
+                    options={WORK_STATUS_OPTIONS}
+                    action={updateWorkItemStatus}
+                    hiddenFields={{ id: item.id, project_id: projectId }}
+                  />
+                  <DeleteWithReasonButton
+                    id={item.id}
+                    title="Elimina lavorazione"
+                    summary={
+                      <span className="font-medium">
+                        {item.title} · {formatDate(item.start_date)}
+                        {item.end_date && ` – ${formatDate(item.end_date)}`}
+                      </span>
+                    }
+                    placeholder="Es. lavorazione non più prevista"
+                    action={deleteWorkItem}
+                    hiddenFields={{ id: item.id, project_id: projectId }}
+                  />
                 </div>
               </li>
             ))}
@@ -252,25 +267,5 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <Label>{label}</Label>
       {children}
     </div>
-  );
-}
-
-function DeleteButton({
-  action,
-  id,
-  projectId,
-}: {
-  action: (formData: FormData) => Promise<void>;
-  id: string;
-  projectId: string;
-}) {
-  return (
-    <form action={action}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="project_id" value={projectId} />
-      <button type="submit" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-status-red" aria-label="Elimina">
-        <Trash2 className="h-4 w-4" />
-      </button>
-    </form>
   );
 }

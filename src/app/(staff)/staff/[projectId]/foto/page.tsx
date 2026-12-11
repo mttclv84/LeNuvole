@@ -1,7 +1,7 @@
 import Image from "next/image";
-import { Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LiveRefresh } from "@/components/live-refresh";
+import { DeleteWithReasonButton } from "@/components/reason-dialog";
 import { getStaffContext } from "@/lib/data/staff-context";
 import { formatDate } from "@/lib/utils";
 import type { Media, MediaType } from "@/lib/types";
@@ -66,14 +66,22 @@ export default async function StaffFotoPage({ params }: { params: Promise<{ proj
                       <span className="truncate">
                         {TYPE_LABEL[item.type]} · {formatDate(item.created_at)}
                       </span>
-                      <form action={deleteMedia}>
-                        <input type="hidden" name="id" value={item.id} />
-                        <input type="hidden" name="project_id" value={projectId} />
-                        <input type="hidden" name="storage_path" value={item.storage_path} />
-                        <button type="submit" className="shrink-0 hover:text-status-red" aria-label="Elimina">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </form>
+                      <DeleteWithReasonButton
+                        id={item.id}
+                        title="Elimina file"
+                        summary={
+                          <span className="font-medium">
+                            {TYPE_LABEL[item.type]} · {formatDate(item.created_at)}
+                            {item.caption && ` · ${item.caption}`}
+                          </span>
+                        }
+                        warning="Il file viene cancellato definitivamente e non si potrà recuperare."
+                        placeholder="Es. foto doppia o sfocata"
+                        action={deleteMedia}
+                        hiddenFields={{ id: item.id, project_id: projectId }}
+                        className="shrink-0 hover:text-status-red"
+                        iconClassName="h-3.5 w-3.5"
+                      />
                     </figcaption>
                   </figure>
                 );

@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Fuel, OctagonAlert, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Fuel, OctagonAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SimpleTabs } from "@/components/simple-tabs";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
+import { DeleteWithReasonButton } from "@/components/reason-dialog";
 import { FuelGauge } from "@/components/fuel-gauge";
 import { getStaffContext } from "@/lib/data/staff-context";
 import {
@@ -259,16 +260,19 @@ export default async function MonitorPage({
                         <span className="text-sm font-semibold tabular-nums">{formatMinutes(e.minutes)}</span>
                       )}
                       {canDelete && (
-                        <form action={deleteTimeEntry}>
-                          <input type="hidden" name="id" value={e.id} />
-                          <button
-                            type="submit"
-                            aria-label="Elimina questa voce"
-                            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-status-red"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </form>
+                        <DeleteWithReasonButton
+                          id={e.id}
+                          title="Elimina registrazione"
+                          summary={
+                            <span className="font-medium">
+                              {personName.get(e.person_id) ?? "—"} · {TIME_AREA_LABEL[e.area]} ·{" "}
+                              {formatDateTime(e.started_at)} · {formatMinutes(e.minutes ?? 0)}
+                            </span>
+                          }
+                          placeholder="Es. tempo inserito due volte"
+                          action={deleteTimeEntry}
+                          hiddenFields={{ id: e.id }}
+                        />
                       )}
                     </div>
                   </li>

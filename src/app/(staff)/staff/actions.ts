@@ -14,6 +14,15 @@ function str(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
 }
 
+// Motivazione delle eliminazioni/modifiche (almeno 3 caratteri, max 500).
+type ReasonResult = { error?: string } | void;
+const MISSING_REASON = "Scrivi la motivazione.";
+
+function readReason(formData: FormData) {
+  const reason = str(formData, "reason").slice(0, 500);
+  return reason.length >= 3 ? reason : null;
+}
+
 // ---------------------------------------------------------------------------
 // Progetti
 // ---------------------------------------------------------------------------
@@ -252,23 +261,31 @@ export async function addWorkItem(formData: FormData) {
   revalidatePath("/dashboard");
 }
 
-export async function updateWorkItemStatus(formData: FormData) {
+// Cambio stato ed eliminazione di una lavorazione richiedono una motivazione,
+// registrata nei Logs (migration 0022: lo impone anche il database).
+export async function updateWorkItemStatus(formData: FormData): Promise<ReasonResult> {
   await getStaffContext();
   const supabase = await createClient();
   const id = str(formData, "id");
   const project_id = str(formData, "project_id");
   const status = str(formData, "status");
-  await supabase.from("work_items").update({ status }).eq("id", id);
+  const reason = readReason(formData);
+  if (!reason) return { error: MISSING_REASON };
+  const { error } = await supabase.rpc("update_work_item_status", { p_id: id, p_status: status, p_reason: reason });
+  if (error) return { error: "Non è stato possibile cambiare lo stato." };
   revalidatePath(`/staff/${project_id}`);
   revalidatePath("/dashboard");
 }
 
-export async function deleteWorkItem(formData: FormData) {
+export async function deleteWorkItem(formData: FormData): Promise<ReasonResult> {
   await getStaffContext();
   const supabase = await createClient();
   const id = str(formData, "id");
   const project_id = str(formData, "project_id");
-  await supabase.from("work_items").delete().eq("id", id);
+  const reason = readReason(formData);
+  if (!reason) return { error: MISSING_REASON };
+  const { error } = await supabase.rpc("delete_work_item", { p_id: id, p_reason: reason });
+  if (error) return { error: "Non è stato possibile eliminare la lavorazione." };
   revalidatePath(`/staff/${project_id}`);
   revalidatePath("/dashboard");
 }
@@ -307,15 +324,19 @@ export async function registerMedia(input: {
   revalidatePath(`/staff/${input.project_id}/foto`);
 }
 
-export async function deleteMedia(formData: FormData) {
+// Prima si elimina la riga (con motivazione), poi il file: il percorso lo
+// restituisce il database, quindi si rimuove solo il file di quella riga.
+export async function deleteMedia(formData: FormData): Promise<ReasonResult> {
   await getStaffContext();
   const supabase = await createClient();
   const id = str(formData, "id");
   const project_id = str(formData, "project_id");
-  const storage_path = str(formData, "storage_path");
+  const reason = readReason(formData);
+  if (!reason) return { error: MISSING_REASON };
 
-  await supabase.storage.from(BUCKET).remove([storage_path]);
-  await supabase.from("media").delete().eq("id", id);
+  const { data: storage_path, error } = await supabase.rpc("delete_media", { p_id: id, p_reason: reason });
+  if (error) return { error: "Non è stato possibile eliminare il file." };
+  if (storage_path) await supabase.storage.from(BUCKET).remove([storage_path as string]);
   revalidatePath(`/staff/${project_id}/foto`);
 }
 
@@ -359,14 +380,16 @@ export async function markDocumentSigned(formData: FormData) {
   revalidatePath(`/staff/${project_id}/documenti`);
 }
 
-export async function deleteDocument(formData: FormData) {
+export async function deleteDocument(formData: FormData): Promise<ReasonResult> {
   await getStaffContext();
   const supabase = await createClient();
   const id = str(formData, "id");
   const project_id = str(formData, "project_id");
-  const storage_path = str(formData, "storage_path");
+  const reason = readReason(formData);
+  if (!reason) return { error: MISSING_REASON };
 
-  await supabase.storage.from(BUCKET).remove([storage_path]);
-  await supabase.from("documents").delete().eq("id", id);
+  const { data: storage_path, error } = await supabase.rpc("delete_document", { p_id: id, p_reason: reason });
+  if (error) return { error: "Non è stato possibile eliminare il documento." };
+  if (storage_path) await supabase.storage.from(BUCKET).remove([storage_path as string]);
   revalidatePath(`/staff/${project_id}/documenti`);
 }

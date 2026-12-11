@@ -1,6 +1,7 @@
-import { CheckCircle2, Download, FileText, Trash2 } from "lucide-react";
+import { CheckCircle2, Download, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LiveRefresh } from "@/components/live-refresh";
+import { DeleteWithReasonButton } from "@/components/reason-dialog";
 import { getStaffContext } from "@/lib/data/staff-context";
 import { formatDate } from "@/lib/utils";
 import type { DocumentItem } from "@/lib/types";
@@ -81,14 +82,15 @@ export default async function StaffDocumentiPage({ params }: { params: Promise<{
                         <CheckCircle2 className="h-3.5 w-3.5" /> Firmato
                       </span>
                     )}
-                    <form action={deleteDocument}>
-                      <input type="hidden" name="id" value={doc.id} />
-                      <input type="hidden" name="project_id" value={projectId} />
-                      <input type="hidden" name="storage_path" value={doc.storage_path} />
-                      <button type="submit" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-status-red" aria-label="Elimina">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </form>
+                    <DeleteWithReasonButton
+                      id={doc.id}
+                      title="Elimina documento"
+                      summary={<span className="font-medium">{doc.title}</span>}
+                      warning="Il file viene cancellato definitivamente e non si potrà recuperare."
+                      placeholder="Es. documento caricato per errore"
+                      action={deleteDocument}
+                      hiddenFields={{ id: doc.id, project_id: projectId }}
+                    />
                   </div>
                 </li>
               ))}
