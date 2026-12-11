@@ -42,6 +42,8 @@ export async function getPreviewActor(): Promise<{ supabase: Awaited<ReturnType<
 }
 
 // Redirect dopo un POST: 303, così il browser apre la pagina con un GET.
-export function redirectTo(request: NextRequest, path: string) {
-  return NextResponse.redirect(new URL(path, request.nextUrl.origin), 303);
+// Indirizzo relativo: dietro l'hosting (Render) il server vede se stesso come
+// "localhost", quindi un indirizzo completo porterebbe il browser lì.
+export function redirectTo(_request: NextRequest, path: string) {
+  return new NextResponse(null, { status: 303, headers: { Location: path } });
 }
