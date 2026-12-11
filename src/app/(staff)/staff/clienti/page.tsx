@@ -5,9 +5,11 @@ import { SimpleTabs } from "@/components/simple-tabs";
 import { LiveRefresh } from "@/components/live-refresh";
 import { ConfirmWordDialog } from "@/components/confirm-word-dialog";
 import { DeactivateClientDialog } from "@/components/deactivate-client-dialog";
+import { PreviewAsButton } from "@/components/preview-as-button";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getStaffContext } from "@/lib/data/staff-context";
 import { permissions } from "@/lib/permissions";
+import { canUsePreview } from "@/lib/preview";
 import { withEmails } from "@/lib/data/backfill-emails";
 import { LEAD_SOURCE_LABEL, type Profile, type Project, type Quote } from "@/lib/types";
 import { CreateClientForm } from "./create-client-form";
@@ -90,6 +92,7 @@ export default async function ClientiPage() {
                 projectLabelsByClient={projectLabelsByClient}
                 activeProjectLabelsByClient={activeProjectLabelsByClient}
                 emptyLabel="Nessun cliente con un cantiere abbinato ancora."
+                showPreview={canUsePreview(profile)}
               />
             ),
           },
@@ -175,6 +178,7 @@ function ClientList({
   activeProjectLabelsByClient,
   emptyLabel,
   showDelete,
+  showPreview,
 }: {
   header?: React.ReactNode;
   clients: Profile[];
@@ -183,6 +187,8 @@ function ClientList({
   activeProjectLabelsByClient?: Map<string, string[]>;
   emptyLabel: string;
   showDelete?: boolean;
+  // "Visualizza come" (solo Admin MC, clienti attivi con un cantiere).
+  showPreview?: boolean;
 }) {
   return (
     <Card>
@@ -230,6 +236,9 @@ function ClientList({
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Badge variant={c.active ? "green" : "red"}>{c.active ? "Attivo" : "Disattivato"}</Badge>
+                  {showPreview && c.active && projectLabelsByClient.has(c.id) && (
+                    <PreviewAsButton profileId={c.id} name={c.display_name} />
+                  )}
                   <EditClientModal client={c} />
                   {c.active ? (
                     <DeactivateClientDialog

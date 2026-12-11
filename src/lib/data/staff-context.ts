@@ -1,10 +1,19 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { readOnlySupabase } from "@/lib/preview";
+import { resolvePreviewTarget, type PreviewInfo } from "@/lib/data/preview";
 import type { Profile } from "@/lib/types";
 
+/**
+ * Contesto dello staff autenticato. In anteprima "Visualizza come" (solo
+ * Admin MC, vedi lib/preview.ts) il profilo è quello dell'account staff
+ * mostrato, così il pannello ne rispetta i permessi, e il client Supabase è
+ * in sola lettura.
+ */
 export async function getStaffContext(): Promise<{
   supabase: Awaited<ReturnType<typeof createClient>>;
   profile: Profile;
+  preview: PreviewInfo | null;
 }> {
   const supabase = await createClient();
   const {
@@ -22,7 +31,14 @@ export async function getStaffContext(): Promise<{
     redirect("/login");
   }
 
-  return { supabase, profile: profile as Profile };
+  const target = await resolvePreviewTarget(supabase, profile as Profile);
+  if (target) {
+    // Anteprima di un cliente: il pannello staff non fa parte del suo portale.
+    if (target.role === "client") redirect("/dashboard");
+    return { supabase: readOnlySupabase(supabase), profile: target, preview: { actor: profile as Profile, target } };
+  }
+
+  return { supabase, profile: profile as Profile, preview: null };
 }
 
 export async function requireOwner(profile: Profile) {

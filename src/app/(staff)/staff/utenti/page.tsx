@@ -1,9 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmWordDialog } from "@/components/confirm-word-dialog";
+import { PreviewAsButton } from "@/components/preview-as-button";
 import { getStaffContext, requireAllowed } from "@/lib/data/staff-context";
 import { withEmails } from "@/lib/data/backfill-emails";
 import { permissions } from "@/lib/permissions";
+import { canUsePreview } from "@/lib/preview";
 import { ROLE_LABEL, type Profile } from "@/lib/types";
 import { CreateAccountForm } from "./create-account-form";
 import { EditAccountModal } from "./edit-account-modal";
@@ -42,14 +44,22 @@ export default async function UtentiPage() {
           <CardTitle>Staff Le Nuvole</CardTitle>
         </CardHeader>
         <CardContent>
-          <UserList profiles={profiles} currentProfileId={profile.id} />
+          <UserList profiles={profiles} currentProfileId={profile.id} canPreview={canUsePreview(profile)} />
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function UserList({ profiles, currentProfileId }: { profiles: Profile[]; currentProfileId: string }) {
+function UserList({
+  profiles,
+  currentProfileId,
+  canPreview,
+}: {
+  profiles: Profile[];
+  currentProfileId: string;
+  canPreview: boolean;
+}) {
   if (profiles.length === 0) {
     return <p className="text-sm text-muted-foreground">Nessun utente.</p>;
   }
@@ -71,6 +81,7 @@ function UserList({ profiles, currentProfileId }: { profiles: Profile[]; current
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={p.active ? "green" : "red"}>{p.active ? "Attivo" : "Disattivato"}</Badge>
+              {canPreview && p.role === "staff" && <PreviewAsButton profileId={p.id} name={p.display_name} />}
               <EditAccountModal account={p} />
               {!isMe && (
                 <form action={toggleActive}>

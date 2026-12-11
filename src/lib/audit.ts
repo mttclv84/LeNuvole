@@ -15,7 +15,8 @@ export type AuditEvent =
   | "staff_created"
   | "staff_updated"
   | "staff_password"
-  | "staff_deleted";
+  | "staff_deleted"
+  | "preview_started";
 
 const EVENT_LABEL: Record<AuditEvent, string> = {
   login: "Accesso al portale",
@@ -30,6 +31,7 @@ const EVENT_LABEL: Record<AuditEvent, string> = {
   staff_updated: "Account staff modificato",
   staff_password: "Password account reimpostata",
   staff_deleted: "Account staff eliminato",
+  preview_started: "Anteprima come altro profilo",
 };
 
 type Row = Record<string, unknown>;
@@ -156,6 +158,10 @@ export function auditEntryNote(entry: AuditLogEntry): string | null {
   if (entry.table_name === "project_key_data_unlocks" && typeof d.reason === "string") return d.reason;
   // Motivazione di un'eliminazione (es. voce del portafoglio, migration 0017).
   if (typeof d._reason === "string") return d._reason;
+  // Anteprima "Visualizza come": quale profilo è stato visto.
+  if (d.event === "preview_started" && typeof d.target_name === "string") {
+    return typeof d.target_role === "string" ? ` ()` : d.target_name;
+  }
   // Motivazione della disattivazione di un cliente (migration 0019).
   if (entry.table_name === "profiles" && d.active === false && typeof d.deactivation_reason === "string") {
     return d.deactivation_reason;

@@ -2,6 +2,7 @@ import { LayoutDashboard, Image as ImageIcon, FileText, MessageCircle, Settings 
 import type { NavLink } from "@/components/app-nav";
 import { ClientAppNav } from "@/components/client-app-nav";
 import { AppHeader } from "@/components/app-header";
+import { PreviewBanner } from "@/components/preview-banner";
 import { NotificationBell } from "@/components/notification-bell";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { getClientContext } from "@/lib/data/client-context";
@@ -17,7 +18,7 @@ const LINKS: NavLink[] = [
 ];
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, profile, project, projects } = await getClientContext();
+  const { supabase, profile, project, projects, preview } = await getClientContext();
 
   const { data: notifications } = await supabase
     .from("notifications")
@@ -29,6 +30,11 @@ export default async function ClientLayout({ children }: { children: React.React
   const notificationList = (notifications ?? []) as Notification[];
 
   return (
+    <>
+    {preview && (
+      // Prima della nav: il client del browser deve essere già in sola lettura.
+      <PreviewBanner targetName={profile.display_name} targetRoleLabel="cliente" returnPath="/staff/clienti" />
+    )}
     <div className="flex min-h-full flex-1 flex-col sm:flex-row">
       <div className="sm:w-56 sm:shrink-0">
         <ClientAppNav links={LINKS} profileId={profile.id} initialNotifications={notificationList} />
@@ -41,7 +47,11 @@ export default async function ClientLayout({ children }: { children: React.React
         />
         {projects.length > 1 && (
           // Più cantieri: si sceglie quale consultare, il resto del portale segue.
-          <form action={selectClientProject} className="flex items-center gap-2 border-b border-border bg-card px-4 py-2 sm:px-6">
+          // In anteprima il cambio cantiere passa da /anteprima/cantiere (le
+          // Server Function sono bloccate).
+          <form
+            {...(preview ? { action: "/anteprima/cantiere", method: "post" } : { action: selectClientProject })}
+            className="flex items-center gap-2 border-b border-border bg-card px-4 py-2 sm:px-6">
             <label htmlFor="client_project_switch" className="text-sm text-muted-foreground">
               Cantiere
             </label>
@@ -58,5 +68,6 @@ export default async function ClientLayout({ children }: { children: React.React
         <main className="flex-1 bg-background p-4 sm:p-6">{children}</main>
       </div>
     </div>
+    </>
   );
 }

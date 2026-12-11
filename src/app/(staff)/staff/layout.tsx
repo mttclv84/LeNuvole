@@ -1,12 +1,13 @@
 import { BarChart3, Building2, Wallet, CalendarClock, ScrollText, Timer, UserCog, Users } from "lucide-react";
 import { AppNav, type NavLink } from "@/components/app-nav";
 import { AppHeader } from "@/components/app-header";
+import { PreviewBanner } from "@/components/preview-banner";
 import { getStaffContext } from "@/lib/data/staff-context";
 import { permissions } from "@/lib/permissions";
 import { ROLE_LABEL } from "@/lib/types";
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
-  const { profile } = await getStaffContext();
+  const { profile, preview } = await getStaffContext();
 
   const links: NavLink[] = [
     { href: "/staff/clienti", label: "Clienti", icon: <Users className="h-4 w-4" />, tone: "soft" },
@@ -32,6 +33,10 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   }
 
   return (
+    <>
+    {preview && (
+      <PreviewBanner targetName={preview.target.display_name} targetRoleLabel={ROLE_LABEL[preview.target.role]} returnPath="/staff/utenti" />
+    )}
     <div className="flex min-h-full flex-1 flex-col sm:flex-row">
       <div className="sm:w-56 sm:shrink-0">
         <AppNav links={links} />
@@ -41,5 +46,6 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         <main className="flex-1 bg-background p-4 sm:p-6">{children}</main>
       </div>
     </div>
+    </>
   );
 }

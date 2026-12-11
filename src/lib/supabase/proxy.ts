@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { PREVIEW_COOKIE, PREVIEW_READ_ONLY_MESSAGE, canUsePreview, isPreviewableRole } from "@/lib/preview";
+import type { UserRole } from "@/lib/types";
 
 const CLIENT_HOME = "/dashboard";
 const STAFF_HOME = "/staff";
@@ -77,23 +79,57 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Anteprima "Visualizza come" (solo Admin MC, vedi lib/preview.ts): il
+  // portale si instrada come per il profilo mostrato. Per chiunque altro il
+  // cookie viene ignorato.
+  let role = profile.role as UserRole;
+  let subjectId = user.id;
+  let inPreview = false;
+  const previewTargetId = request.cookies.get(PREVIEW_COOKIE)?.value;
+  if (previewTargetId && previewTargetId !== user.id && canUsePreview({ id: user.id, role: profile.role, active: profile.active })) {
+    const { data: target } = await supabase.from("profiles").select("role").eq("id", previewTargetId).maybeSingle();
+    if (target && isPreviewableRole(target.role)) {
+      role = target.role as UserRole;
+      subjectId = previewTargetId;
+      inPreview = true;
+    }
+  }
+
+  // In anteprima nessuna azione del portale (Server Function) può partire:
+  // tutto in sola lettura. Si esce dall'anteprima con le route /anteprima/*.
+  if (inPreview && request.method === "POST" && request.headers.has("next-action")) {
+    return new NextResponse(PREVIEW_READ_ONLY_MESSAGE, { status: 403 });
+  }
+
   // Un cliente può avere più cantieri (projects.client_id): ne basta uno.
   let isClientWithoutProject = false;
-  if (profile.role === "client") {
+  if (role === "client") {
     const { data: anyProject } = await supabase
       .from("projects")
       .select("id")
-      .eq("client_id", user.id)
+      .eq("client_id", subjectId)
       .limit(1)
       .maybeSingle();
     isClientWithoutProject = !anyProject;
   }
-  const home = profile.role !== "client" ? STAFF_HOME : isClientWithoutProject ? NO_PROJECT_PATH : CLIENT_HOME;
+
+  // Anteprima di un cliente senza cantiere: non c'è un portale da mostrare.
+  if (inPreview && role === "client" && isClientWithoutProject) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/staff/clienti";
+    url.search = "";
+    const response = NextResponse.redirect(url);
+    response.cookies.delete(PREVIEW_COOKIE);
+    return response;
+  }
+
+  const home = role !== "client" ? STAFF_HOME : isClientWithoutProject ? NO_PROJECT_PATH : CLIENT_HOME;
 
   // Cliente con password temporanea (impostata dallo staff): finché non ne
   // sceglie una sua, il portale lo porta solo su /imposta-password.
   if (
-    profile.role === "client" &&
+    !inPreview &&
+    role === "client" &&
     user.app_metadata?.must_change_password &&
     (pathname === LOGIN_PATH || pathname === "/" || isClientRoute || isNoProjectRoute)
   ) {
@@ -110,25 +146,25 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (profile.role === "client" && isStaffRoute) {
+  if (role === "client" && isStaffRoute) {
     const url = request.nextUrl.clone();
     url.pathname = home;
     return NextResponse.redirect(url);
   }
 
-  if (profile.role !== "client" && (isClientRoute || isNoProjectRoute)) {
+  if (role !== "client" && (isClientRoute || isNoProjectRoute)) {
     const url = request.nextUrl.clone();
     url.pathname = STAFF_HOME;
     return NextResponse.redirect(url);
   }
 
-  if (profile.role === "client" && isClientRoute && isClientWithoutProject) {
+  if (role === "client" && isClientRoute && isClientWithoutProject) {
     const url = request.nextUrl.clone();
     url.pathname = NO_PROJECT_PATH;
     return NextResponse.redirect(url);
   }
 
-  if (profile.role === "client" && isNoProjectRoute && !isClientWithoutProject) {
+  if (role === "client" && isNoProjectRoute && !isClientWithoutProject) {
     const url = request.nextUrl.clone();
     url.pathname = CLIENT_HOME;
     return NextResponse.redirect(url);
