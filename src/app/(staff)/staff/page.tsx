@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { Camera, FileText, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { Camera, FileText, MessageSquare, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
 import { StatusLightDot } from "@/components/status-light";
 import { LiveRefresh } from "@/components/live-refresh";
 import { ConfirmWordDialog } from "@/components/confirm-word-dialog";
@@ -11,7 +9,8 @@ import { getStaffContext } from "@/lib/data/staff-context";
 import { permissions } from "@/lib/permissions";
 import { formatDate } from "@/lib/utils";
 import { STATUS_LIGHT_LABEL, type Profile, type Project } from "@/lib/types";
-import { archiveProject, createProject, deleteProjectPermanently } from "./actions";
+import { archiveProject, deleteProjectPermanently } from "./actions";
+import { NewProjectForm } from "./new-project-form";
 
 export default async function StaffProjectsPage() {
   const { supabase, profile } = await getStaffContext();
@@ -55,6 +54,13 @@ export default async function StaffProjectsPage() {
   // Un cliente può avere più cantieri: si sceglie tra tutti i clienti attivi.
   const selectableClients = allClients.filter((c) => c.active);
   const clientNameById = new Map(allClients.map((c) => [c.id, c.display_name]));
+  // Cantieri già abbinati a ogni cliente: per l'avviso "Cliente già abbinato"
+  // nella creazione di un nuovo cantiere.
+  const projectsByClient: Record<string, string[]> = {};
+  for (const p of items) {
+    if (!p.client_id) continue;
+    (projectsByClient[p.client_id] ??= []).push(p.is_archived ? `${p.client_label} (disattivato)` : p.client_label);
+  }
   const clientNameByProjectId = new Map<string, string>();
   for (const p of items) {
     const name = p.client_id ? clientNameById.get(p.client_id) : undefined;
@@ -72,39 +78,10 @@ export default async function StaffProjectsPage() {
           <CardTitle>Nuovo cantiere</CardTitle>
         </CardHeader>
         <CardContent>
-          <form action={createProject} className="flex flex-wrap items-end gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="client_label">Nome cantiere</Label>
-              <Input id="client_label" name="client_label" placeholder="es. CASA BIZZOTTO" required className="w-56" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="client_id">Nome cliente</Label>
-              <select
-                id="client_id"
-                name="client_id"
-                required
-                className="h-10 w-56 rounded-md border border-border bg-card px-3 text-sm"
-              >
-                <option value="">Seleziona…</option>
-                {selectableClients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.display_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="contract_signed_date">Data firma contratto</Label>
-              <Input id="contract_signed_date" name="contract_signed_date" type="date" className="w-44" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="work_start_date">Data inizio lavori</Label>
-              <Input id="work_start_date" name="work_start_date" type="date" className="w-44" />
-            </div>
-            <Button type="submit">
-              <Plus className="h-4 w-4" /> Crea
-            </Button>
-          </form>
+          <NewProjectForm
+            clients={selectableClients.map((c) => ({ id: c.id, name: c.display_name }))}
+            projectsByClient={projectsByClient}
+          />
           {selectableClients.length === 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
               Nessun cliente registrato: registrane uno da &quot;Clienti&quot; prima di creare il cantiere.

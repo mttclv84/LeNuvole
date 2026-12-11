@@ -22,7 +22,8 @@ export type AuditEvent =
   | "cashflow_pin_locked"
   | "cashflow_pin_set"
   | "cashflow_pin_changed"
-  | "cashflow_pin_reset";
+  | "cashflow_pin_reset"
+  | "project_shared_client";
 
 const EVENT_LABEL: Record<AuditEvent, string> = {
   login: "Accesso al portale",
@@ -44,6 +45,7 @@ const EVENT_LABEL: Record<AuditEvent, string> = {
   cashflow_pin_set: "PIN Cashflow impostato",
   cashflow_pin_changed: "PIN Cashflow cambiato",
   cashflow_pin_reset: "PIN Cashflow reimpostato",
+  project_shared_client: "Cantiere su cliente già abbinato",
 };
 
 type Row = Record<string, unknown>;

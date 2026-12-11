@@ -19,6 +19,7 @@ import {
   type BudgetItem,
   type BudgetKind,
   type Profile,
+  type Project,
   type ProjectKeyDataUnlock,
   type WorkItem,
 } from "@/lib/types";
@@ -56,8 +57,14 @@ export default async function ProjectOverviewPage({
   const { supabase } = await getStaffContext();
   const project = await getStaffProject(supabase, projectId);
 
-  const [{ data: budgetItems }, { data: workItems }, { data: clients }, { data: unlocksData }, { data: staffData }] =
-    await Promise.all([
+  const [
+    { data: budgetItems },
+    { data: workItems },
+    { data: clients },
+    { data: unlocksData },
+    { data: staffData },
+    { data: otherProjectsData },
+  ] = await Promise.all([
       supabase.from("budget_items").select("*").eq("project_id", projectId).order("created_at"),
       supabase.from("work_items").select("*").eq("project_id", projectId).order("start_date"),
       supabase.from("profiles").select("id, display_name, active").eq("role", "client").order("display_name"),
@@ -67,7 +74,14 @@ export default async function ProjectOverviewPage({
         .eq("project_id", projectId)
         .order("created_at", { ascending: false }),
       supabase.from("profiles").select("id, display_name").in("role", ["owner", "staff"]),
+      supabase.from("projects").select("client_id, client_label, is_archived").neq("id", projectId).not("client_id", "is", null),
     ]);
+  // Altri cantieri di ogni cliente: per l'avviso "Cliente già abbinato" al cambio cliente.
+  const otherProjectsByClient: Record<string, string[]> = {};
+  for (const p of (otherProjectsData ?? []) as Pick<Project, "client_id" | "client_label" | "is_archived">[]) {
+    if (!p.client_id) continue;
+    (otherProjectsByClient[p.client_id] ??= []).push(p.is_archived ? `${p.client_label} (disattivato)` : p.client_label);
+  }
   const staffNameById = new Map(((staffData ?? []) as Pick<Profile, "id" | "display_name">[]).map((p) => [p.id, p.display_name]));
   const unlocks = ((unlocksData ?? []) as ProjectKeyDataUnlock[]).map((u) => ({
     ...u,
@@ -97,7 +111,12 @@ export default async function ProjectOverviewPage({
           <CardTitle>Stato lavori</CardTitle>
         </CardHeader>
         <CardContent>
-          <ProjectStatusForm project={project} projectId={projectId} clients={clientOptions} />
+          <ProjectStatusForm
+            project={project}
+            projectId={projectId}
+            clients={clientOptions}
+            otherProjectsByClient={otherProjectsByClient}
+          />
 
           <div className="mt-4 border-t border-border pt-4">
             {!project.is_archived ? (

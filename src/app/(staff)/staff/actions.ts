@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getStaffContext } from "@/lib/data/staff-context";
 import { permissions } from "@/lib/permissions";
 import { todayInItaly } from "@/lib/utils";
+import { logEvent } from "@/lib/data/log-event";
 import { BUDGET_KIND_LABEL, type BudgetKind } from "@/lib/types";
 
 const BUCKET = "project-files";
@@ -27,14 +28,26 @@ function readReason(formData: FormData) {
 // Progetti
 // ---------------------------------------------------------------------------
 
-export async function createProject(formData: FormData) {
+export type CreateProjectState = { error?: string } | undefined;
+
+export async function createProject(_prev: CreateProjectState, formData: FormData): Promise<CreateProjectState> {
   await getStaffContext(); // verifica sessione/ruolo (la RLS protegge comunque l'insert)
   const supabase = await createClient();
   const client_label = str(formData, "client_label");
   const client_id = str(formData, "client_id");
   const contract_signed_date = str(formData, "contract_signed_date");
   const work_start_date = str(formData, "work_start_date");
-  if (!client_label || !client_id) return;
+  if (!client_label || !client_id) return { error: "Indica nome del cantiere e cliente." };
+
+  // Cliente già abbinato ad altri cantieri: si può procedere, ma solo con una
+  // motivazione, che finisce nei Logs. Il controllo si rifà qui sul database,
+  // non ci si fida del popup.
+  const { data: existing } = await supabase.from("projects").select("client_label").eq("client_id", client_id);
+  const existingLabels = (existing ?? []).map((p) => p.client_label as string);
+  const reason = readReason(formData);
+  if (existingLabels.length > 0 && !reason) {
+    return { error: "Il cliente è già abbinato ad un altro cantiere: serve la motivazione." };
+  }
 
   // Un cliente può avere più cantieri: il cantiere nasce già abbinato al
   // cliente scelto, che da "registrato" diventa (o resta) "gestito".
@@ -49,7 +62,21 @@ export async function createProject(formData: FormData) {
     .select("id")
     .single();
 
-  if (error || !data) return;
+  if (error || !data) return { error: "Non è stato possibile creare il cantiere." };
+
+  if (existingLabels.length > 0) {
+    const { data: client } = await supabase.from("profiles").select("display_name").eq("id", client_id).maybeSingle();
+    await logEvent(supabase, "project_shared_client", {
+      table: "projects",
+      recordId: data.id,
+      data: {
+        _reason: reason,
+        client_label,
+        client_name: client?.display_name ?? null,
+        other_projects: existingLabels,
+      },
+    });
+  }
 
   revalidatePath("/staff");
   revalidatePath("/staff/clienti");
@@ -70,6 +97,23 @@ export async function updateProjectStatus(
   const status_reason = str(formData, "status_reason");
   const client_id = str(formData, "client_id");
 
+  // Cambio cliente verso uno già abbinato ad altri cantieri: serve la
+  // motivazione, che finisce nei Logs (come nella creazione del cantiere).
+  const { data: current } = await supabase.from("projects").select("client_id, client_label").eq("id", projectId).maybeSingle();
+  let otherLabels: string[] = [];
+  if (client_id && current && client_id !== current.client_id) {
+    const { data: others } = await supabase
+      .from("projects")
+      .select("client_label")
+      .eq("client_id", client_id)
+      .neq("id", projectId);
+    otherLabels = (others ?? []).map((p) => p.client_label as string);
+  }
+  const reason = readReason(formData);
+  if (otherLabels.length > 0 && !reason) {
+    return { error: "Il cliente è già abbinato ad un altro cantiere: serve la motivazione." };
+  }
+
   // Colore Gantt e date contrattuali hanno un form a parte (saveProjectKeyData).
   const { error } = await supabase
     .from("projects")
@@ -86,6 +130,21 @@ export async function updateProjectStatus(
 
   if (error) {
     return { error: "Non è stato possibile salvare le modifiche." };
+  }
+
+  if (otherLabels.length > 0) {
+    const { data: client } = await supabase.from("profiles").select("display_name").eq("id", client_id).maybeSingle();
+    await logEvent(supabase, "project_shared_client", {
+      table: "projects",
+      recordId: projectId,
+      operation: "update",
+      data: {
+        _reason: reason,
+        client_label: current?.client_label ?? null,
+        client_name: client?.display_name ?? null,
+        other_projects: otherLabels,
+      },
+    });
   }
   return { success: true };
 }
