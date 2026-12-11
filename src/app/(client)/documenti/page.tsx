@@ -11,11 +11,12 @@ const SIGNED_URL_TTL = 60 * 10;
 const CATEGORY_LABEL: Record<DocumentCategory, string> = {
   crew: "Documenti maestranze",
   order_confirmation: "Conferme d'ordine",
+  invoice: "Fatture",
   manual: "Manuali e libretti",
   other: "Altri documenti",
 };
 
-const CATEGORY_ORDER: DocumentCategory[] = ["order_confirmation", "crew", "manual", "other"];
+const CATEGORY_ORDER: DocumentCategory[] = ["order_confirmation", "invoice", "crew", "manual", "other"];
 
 export default async function DocumentiPage() {
   const { supabase, project } = await getClientContext();

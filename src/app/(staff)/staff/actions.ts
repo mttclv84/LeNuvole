@@ -323,7 +323,7 @@ export async function deleteMedia(formData: FormData) {
 // Documenti
 // ---------------------------------------------------------------------------
 
-const DOCUMENT_CATEGORIES = ["order_confirmation", "crew", "manual", "other"] as const;
+const DOCUMENT_CATEGORIES = ["order_confirmation", "invoice", "crew", "manual", "other"] as const;
 
 export async function registerDocuments(input: {
   project_id: string;

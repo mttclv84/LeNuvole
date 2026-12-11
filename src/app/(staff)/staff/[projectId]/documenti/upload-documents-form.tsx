@@ -74,6 +74,7 @@ export function UploadDocumentsForm({ projectId }: { projectId: string }) {
           className="h-10 rounded-md border border-border bg-card px-3 text-sm"
         >
           <option value="order_confirmation">Conferma d&apos;ordine</option>
+          <option value="invoice">Fatture</option>
           <option value="crew">Maestranze</option>
           <option value="manual">Manuale</option>
           <option value="other">Altro</option>
