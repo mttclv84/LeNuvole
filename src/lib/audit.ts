@@ -16,7 +16,13 @@ export type AuditEvent =
   | "staff_updated"
   | "staff_password"
   | "staff_deleted"
-  | "preview_started";
+  | "preview_started"
+  | "cashflow_unlocked"
+  | "cashflow_pin_failed"
+  | "cashflow_pin_locked"
+  | "cashflow_pin_set"
+  | "cashflow_pin_changed"
+  | "cashflow_pin_reset";
 
 const EVENT_LABEL: Record<AuditEvent, string> = {
   login: "Accesso al portale",
@@ -32,6 +38,12 @@ const EVENT_LABEL: Record<AuditEvent, string> = {
   staff_password: "Password account reimpostata",
   staff_deleted: "Account staff eliminato",
   preview_started: "Anteprima come altro profilo",
+  cashflow_unlocked: "Cashflow sbloccato con PIN",
+  cashflow_pin_failed: "PIN Cashflow errato",
+  cashflow_pin_locked: "PIN Cashflow bloccato (troppi errori)",
+  cashflow_pin_set: "PIN Cashflow impostato",
+  cashflow_pin_changed: "PIN Cashflow cambiato",
+  cashflow_pin_reset: "PIN Cashflow reimpostato",
 };
 
 type Row = Record<string, unknown>;

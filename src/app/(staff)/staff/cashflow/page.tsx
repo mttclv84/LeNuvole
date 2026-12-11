@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { LiveRefresh } from "@/components/live-refresh";
 import { getStaffContext, requireAllowed } from "@/lib/data/staff-context";
+import { CASHFLOW_IDLE_MS, isCashflowUnlocked } from "@/lib/data/cashflow-lock";
+import { CashflowPinGate, CashflowSessionGuard } from "./cashflow-pin";
 import { permissions } from "@/lib/permissions";
 import { cn, formatCurrency, formatDate, todayInItaly } from "@/lib/utils";
 import { BUDGET_KIND_LABEL, computeWallet, isInvoice, type BudgetItem, type Profile, type Project } from "@/lib/types";
@@ -31,6 +33,13 @@ function breakdown(items: BudgetItem[]): Breakdown {
 export default async function CashflowPage({ searchParams }: { searchParams: Promise<{ anno?: string }> }) {
   const { supabase, profile } = await getStaffContext();
   requireAllowed(permissions.viewCashflow(profile.role));
+
+  // Doppia autenticazione (migration 0023): senza PIN nessun dato viene letto.
+  if (!(await isCashflowUnlocked(profile.id))) {
+    const { data: status } = await supabase.rpc("cashflow_pin_status");
+    const mode = status === "none" ? "setup" : status === "locked" ? "locked" : "verify";
+    return <CashflowPinGate mode={mode} />;
+  }
 
   const currentYear = Number(todayInItaly().slice(0, 4));
   const { anno } = await searchParams;
@@ -86,6 +95,7 @@ export default async function CashflowPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <LiveRefresh channel="staff-cashflow" subscriptions={[{ table: "budget_items" }]} />
+      <CashflowSessionGuard idleMs={CASHFLOW_IDLE_MS} />
 
       {/* Totaloni */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

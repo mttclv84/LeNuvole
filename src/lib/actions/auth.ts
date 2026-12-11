@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { PREVIEW_COOKIE } from "@/lib/preview";
+import { clearCashflowUnlock } from "@/lib/data/cashflow-lock";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logEvent } from "@/lib/data/log-event";
@@ -11,8 +12,10 @@ export async function logout() {
   const supabase = await createClient();
   await logEvent(supabase, "logout");
   await supabase.auth.signOut();
-  // Un'anteprima "Visualizza come" rimasta aperta non sopravvive all'uscita.
+  // Un'anteprima "Visualizza come" rimasta aperta non sopravvive all'uscita,
+  // e neppure lo sblocco di Cashflow con il PIN.
   (await cookies()).delete(PREVIEW_COOKIE);
+  await clearCashflowUnlock();
   redirect("/login");
 }
 

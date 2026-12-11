@@ -172,3 +172,28 @@ export async function deleteAccount(formData: FormData) {
   }
   revalidatePath("/staff/utenti");
 }
+
+// PIN di Cashflow dimenticato (migration 0023): un Super User lo reimposta
+// all'altro, che ne sceglie uno nuovo al prossimo accesso a Cashflow. Il
+// proprio PIN non si può reimpostare da soli.
+export async function resetCashflowPin(formData: FormData) {
+  const { supabase, profile } = await getStaffContext();
+  requireAllowed(permissions.viewCashflow(profile.role));
+
+  const id = str(formData, "id");
+  if (id === profile.id) return;
+
+  const { data: target } = await supabase.from("profiles").select("role, display_name").eq("id", id).maybeSingle();
+  if (target?.role !== "owner") return;
+
+  const { error } = await supabase.rpc("reset_cashflow_pin", { p_profile_id: id });
+  if (!error) {
+    await logEvent(supabase, "cashflow_pin_reset", {
+      table: "profiles",
+      recordId: id,
+      operation: "update",
+      data: { display_name: target.display_name },
+    });
+  }
+  revalidatePath("/staff/utenti");
+}

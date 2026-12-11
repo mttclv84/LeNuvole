@@ -9,7 +9,7 @@ import { canUsePreview } from "@/lib/preview";
 import { ROLE_LABEL, type Profile } from "@/lib/types";
 import { CreateAccountForm } from "./create-account-form";
 import { EditAccountModal } from "./edit-account-modal";
-import { deleteAccount, toggleActive } from "./actions";
+import { deleteAccount, resetCashflowPin, toggleActive } from "./actions";
 
 export default async function UtentiPage() {
   const { supabase, profile } = await getStaffContext();
@@ -91,6 +91,17 @@ function UserList({
                     {p.active ? "Disattiva" : "Riattiva"}
                   </button>
                 </form>
+              )}
+              {!isMe && p.role === "owner" && (
+                <ConfirmWordDialog
+                  triggerLabel="Reimposta PIN Cashflow"
+                  triggerClassName="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-muted"
+                  title="Reimposta PIN Cashflow"
+                  description={`Il PIN Cashflow di ${p.display_name} verrà cancellato: al prossimo accesso a Cashflow dovrà sceglierne uno nuovo. Usalo solo se ha dimenticato il suo PIN.`}
+                  word="REIMPOSTA"
+                  action={resetCashflowPin}
+                  hiddenFields={{ id: p.id }}
+                />
               )}
               {!isMe && p.role === "staff" && (
                 <ConfirmWordDialog
